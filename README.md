@@ -1,102 +1,251 @@
 # User Lifecycle Orchestrator (ULO)
 
-Enterprise Identity and Access Management (IAM) platform that automates and governs the full identity lifecycle:
-**Onboarding → Role Assignment → Access Management → Role Modification → Security Monitoring → Offboarding**.
+## 1. Project Overview
 
-All dashboard metrics, security events, alerts, audit logs, and reports are computed strictly from real MySQL database records.
+**User Lifecycle Orchestrator (ULO)** is a cybersecurity project designed to automate and manage user account lifecycles within an organization.
 
----
+It handles the complete lifecycle of a user account, from onboarding to role changes and offboarding. It helps organizations maintain proper access control, reduce unauthorized access, and improve security monitoring.
 
-## Architecture & Tech Stack
-- **Three-Tier Architecture**: React SPA → Express REST API → MySQL (`user_lifecycle_orchestrator`). The frontend never communicates with the database directly.
-- **Frontend**: React 18, Tailwind CSS, React Router v7, Axios, Recharts (`frontend/`).
-- **Backend**: Node.js, Express, JWT (`jsonwebtoken`), `bcryptjs`, Zod, Helmet, `express-rate-limit`, CORS, `mysql2` (parameterized queries only), `node-cron` (`backend/`).
-- **Database**: MySQL 8.0+ (`database/`).
-- **Testing & Linting**: Jest + Supertest (backend), Vitest + React Testing Library (frontend), ESLint.
+### Main Objectives
 
----
+- Automate user onboarding and account creation.
+- Manage user roles and access permissions.
+- Support password management and account security.
+- Detect suspicious activities and security events.
+- Maintain audit logs of user activities.
+- Automatically disable accounts during offboarding.
 
-## Local Setup
+## 2. User Lifecycle Workflow
 
-### 1. Prerequisites
-- Node.js 20+ (verified on v22.21.0)
-- npm 10+
-- MySQL 8.0+ running locally or accessible over TCP
+The system manages users through the following stages:
 
-### 2. Install Dependencies
+1. **Onboarding:** Create a new user account and assign appropriate roles.
+2. **Active User:** Allow access based on assigned permissions.
+3. **Role Modification:** Update user roles and permissions when responsibilities change.
+4. **Security Monitoring:** Monitor account activities and identify suspicious events.
+5. **Offboarding:** Disable user accounts and revoke access when users leave the organization.
+
+## 3. System Architecture
+
+ULO follows a three-tier architecture.
+
+```text
+              ADMIN / USER
+                   |
+                   v
+          FRONTEND (React)
+                   |
+                   v
+          BACKEND (Node.js
+             + Express)
+                   |
+                   v
+            DATABASE (MySQL)
+                   |
+                   v
+       USER DATA / ROLES / LOGS
+```
+
+### Architecture Components
+
+- **Frontend:** Provides the user interface for administrators and users.
+- **Backend:** Handles authentication, business logic, access control, and lifecycle operations.
+- **Database:** Stores user information, roles, permissions, and audit logs.
+
+## 4. Technology Stack
+
+| Component | Technologies |
+|---|---|
+| Frontend | React 18, Tailwind CSS, React Router v7, Axios, Recharts |
+| Backend | Node.js, Express.js |
+| Authentication | JWT, bcryptjs |
+| Validation | Zod |
+| Security | Helmet, express-rate-limit, CORS |
+| Database | MySQL 8 |
+| Background Jobs | node-cron |
+| Backend Testing | Jest, Supertest |
+| Frontend Testing | Vitest, React Testing Library |
+| Code Quality | ESLint |
+
+## 5. Project Structure
+
+```text
+User-Lifecycle-Orchestrator/
+│
+├── backend/
+│   ├── src/
+│   ├── tests/
+│   └── package.json
+│
+├── frontend/
+│   ├── src/
+│   ├── public/
+│   └── package.json
+│
+├── database/
+│   ├── migrations/
+│   ├── seeds/
+│   └── README.md
+│
+├── docs/
+│   ├── architecture.md
+│   ├── database-design.md
+│   ├── api-documentation.md
+│   └── decisions.md
+│
+├── .env.example
+├── .gitignore
+├── package.json
+├── PROJECT_BRIEF.md
+├── PROGRESS.md
+└── README.md
+```
+
+## 6. Features
+
+### Authentication and Authorization
+- Secure administrator login.
+- Password hashing.
+- Role-based access control.
+- JWT-based authentication.
+
+### User Management
+- Create new user accounts.
+- View and manage existing users.
+- Update user information.
+- Assign and modify user roles.
+
+### User Lifecycle Management
+- Manage onboarding.
+- Handle role changes.
+- Disable accounts during offboarding.
+- Manage user account status.
+
+### Security Monitoring
+- Monitor important account activities.
+- Identify suspicious login attempts.
+- Track account lockouts and security events.
+- Maintain security-related audit records.
+
+### Audit Logs and Reports
+- Record important administrative actions.
+- View user activity history.
+- Generate and export CSV reports.
+
+## 7. Prerequisites
+
+Install the following software before running the project:
+
+- Node.js 20 or later
+- npm 10 or later
+- MySQL 8
+
+## 8. Installation and Setup
+
+### Step 1: Install Dependencies
+
+Open a terminal in the project root directory and execute:
+
 ```bash
 npm run install:all
 ```
 
-### 3. Configure Environment Variables
-Copy `.env.example` to `.env` in the repository root and replace all `CHANGE_ME_*` placeholders:
+### Step 2: Configure Environment Variables
+
+Create the environment files using the provided `.env.example` templates.
+
+Configure the required database, authentication, and application settings.
+
+The configuration includes:
+
+- Database administrator credentials.
+- Database runtime credentials.
+- JWT secret.
+- Password hashing configuration.
+- Password policy settings.
+- Account lockout settings.
+- Security monitoring settings.
+- Initial administrator account settings.
+
+**Important:** Never publish real passwords, API keys, database credentials, or JWT secrets to GitHub.
+
+### Step 3: Set Up the Database
+
+Run:
+
 ```bash
-cp .env.example .env
+npm run db:setup
 ```
 
-Key configuration variables:
-- **Database accounts**:
-  - `DB_ADMIN_USER` / `DB_ADMIN_PASSWORD`: Privileged MySQL account used **only** by `npm run db:setup` to create tables, triggers, seed roles/permissions, and provision the runtime user.
-  - `DB_USER` / `DB_PASSWORD`: Restricted runtime MySQL account (`ulo_app`) used by the API server; granted `SELECT, INSERT` only on `audit_logs` (no `UPDATE` or `DELETE`).
-- **Auth & Lockout**:
-  - `JWT_SECRET` (min 32 characters in production), `JWT_EXPIRES_IN=1h`, `BCRYPT_ROUNDS=12`
-  - `PASSWORD_MIN_LENGTH=12`, `MAX_FAILED_LOGINS=5`, `LOCKOUT_DURATION_MINUTES=15`
-- **Security Monitoring & Scheduled Job**:
-  - `FAILED_LOGIN_ALERT_WINDOW_MINUTES=10`, `KNOWN_IP_HISTORY_COUNT=5`
-  - `DORMANT_ACCOUNT_DAYS=60`, `DORMANT_JOB_CRON=0 * * * *`, `ENABLE_SCHEDULED_JOBS=true`
-- **Initial Super Admin Bootstrap**:
-  - `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD`
+### Step 4: Create the Initial Administrator
 
-### 4. Provision Database & Bootstrap Super Admin
+Run:
+
 ```bash
-# Creates schema, triggers, least-privilege app user, and seeds roles/permissions (no users/passwords in SQL)
-npm run db:setup
-
-# Idempotently creates the initial Super Admin from BOOTSTRAP_ADMIN_* env vars
 npm run db:bootstrap
 ```
-> **Note**: `bootstrapAdmin.js` never logs the password or bcrypt hash and never overwrites or resets an existing Super Admin.
 
-### 5. Run Development Servers
+### Step 5: Start the Backend
+
 ```bash
-# Terminal 1: Backend API (default http://localhost:5000)
 npm run dev:backend
+```
 
-# Terminal 2: Frontend Vite Dev Server (default http://localhost:5173)
+### Step 6: Start the Frontend
+
+Open another terminal in the project root and execute:
+
+```bash
 npm run dev:frontend
 ```
 
----
+Open the local frontend URL displayed in the terminal.
 
-## Demo Walkthrough
-1. Sign in at `http://localhost:5173/login` using your `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`.
-2. Navigate to **User Management → Add User** or **Onboarding** to provision an HR Manager / Employee / Developer account (initial `Pending` accounts cannot sign in until approved to `Active`).
-3. Sign in as the newly onboarded user; `must_change_password` enforces a password update before accessing any other routes.
-4. Use **Role Modification** to preview current vs. proposed permissions and apply a role change (effective immediately on the user's next API request).
-5. Trigger security rules (e.g., 5 failed logins to lock an account, or `403` access attempts) and triage alerts in **Security Alerts** (`Investigating` → `Resolved` with notes).
-6. Run **Offboarding** to deactivate a user, revoke all roles, and invalidate active sessions immediately.
-7. Inspect **Audit Logs** and download CSV exports from **Reports & CSV**.
+## 9. Demo Walkthrough
 
----
+The following workflow demonstrates the main project functionality:
 
-## Verification Commands
+1. Log in as an administrator.
+2. Create a new user through onboarding.
+3. Verify the newly created user account.
+4. Test password change functionality.
+5. Modify the user's role and permissions.
+6. Review security alerts and account activities.
+7. Perform user offboarding.
+8. Verify that the offboarded account is disabled.
+9. Review audit logs.
+10. Export reports in CSV format.
+
+## 10. Testing and Verification
+
+Run the following commands from the project root directory.
+
+### Code Quality
+
 ```bash
-# Lint backend and frontend
 npm run lint
+```
 
-# Run backend (Jest + Supertest) and frontend (Vitest) test suites
+### Automated Tests
+
+```bash
 npm test
+```
 
-# Run live MySQL integration tests (requires running MySQL + .env + db:setup + db:bootstrap)
-RUN_LIVE_DB_TESTS=true npm --prefix backend test
+### Production Build
 
-# Build frontend production bundle
+```bash
 npm run build
 ```
 
-## Documentation
-- [Architecture Overview](docs/architecture.md)
+Live database tests may require a configured MySQL database and valid environment variables.
+
+## 11. Documentation
+
+Additional project documentation is available in the `docs/` and `database/` directories.
+
+- [System Architecture](docs/architecture.md)
 - [Database Design](docs/database-design.md)
-- [API Documentation](docs/API-documentation.md)
+- [API Documentation](docs/api-documentation.md)
 - [Architecture Decisions](docs/decisions.md)
 - [Database Setup & Privileges](database/README.md)
